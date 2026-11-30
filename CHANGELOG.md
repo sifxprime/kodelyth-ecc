@@ -2,6 +2,10 @@
 
 All notable changes to Kodelyth ECC are documented here.
 
+## v2.31.16 — instinct noise guard: stop learning pasted content as a rule (November 2026)
+
+capture-correction fed arbitrary transcript text into `captureFromCorrection`, so a <pasted_content> block (a security report) became a "learned instinct" and was re-injected into every SessionStart — polluting recall and bloating context. New `isCapturableCorrection` guard rejects non-rules: pasted-content blocks, injected system-reminders / task-notifications, hook payloads, empty text, text over 600 chars, and multi-line (>6) dumps. A real correction ("always use pnpm") still captures. Test `tests/memory/instinct-noise-guard.test.js`. Full suite green.
+
 ## v2.31.15 — memory-hygiene rule: keep always-loaded context lean (November 2026)
 
 New always-on rule `rules/common/memory-hygiene.md`. Every CLAUDE.md in the tree

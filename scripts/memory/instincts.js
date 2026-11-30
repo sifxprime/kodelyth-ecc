@@ -109,12 +109,28 @@ function saveAll(instincts) {
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
+// A real correction/rule is short and crisp ("always use pnpm"). Transcript
+// noise is not: pasted-content blocks, injected system-reminders and task
+// notifications, or multi-paragraph dumps. Capturing those as "instincts" both
+// pollutes recall and bloats the SessionStart injection (a pasted report was
+// being re-learned every session). Reject anything that is not a plausible rule.
+function isCapturableCorrection(ruleText) {
+  if (typeof ruleText !== 'string') return false;
+  const t = ruleText.trim();
+  if (t.length < 3 || t.length > 600) return false;        // too empty / too long to be a rule
+  if (t.split('\n').length > 6) return false;              // a transcript dump, not a rule
+  if (/<\/?(pasted_content|system-reminder|task-notification)\b/i.test(t)) return false;
+  if (/\bpasted_content id=|SYSTEM NOTIFICATION|hook_event_name|tool-use-id\b/i.test(t)) return false;
+  return true;
+}
+
 /**
  * Add a new instinct from a correction string.
  * If a record with the same id already exists, increments use_count.
- * Returns the instinct record.
+ * Returns the instinct record, or null if the text is not a capturable rule.
  */
 function captureFromCorrection(ruleText, projectPath, scope = 'project') {
+  if (!isCapturableCorrection(ruleText)) return null;
   ensureDir();
   const id = deterministicId(ruleText, projectPath);
   const all = loadAll();
@@ -277,6 +293,7 @@ function recordOutcomeByProject(projectPath, problemHint, outcome) {
 
 module.exports = {
   captureFromCorrection,
+  isCapturableCorrection,
   recordOutcome,
   recordOutcomeByProject,
   runDecayCheck,

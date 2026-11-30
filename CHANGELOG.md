@@ -2,6 +2,19 @@
 
 All notable changes to Kodelyth ECC are documented here.
 
+## v2.31.15 — memory-hygiene rule: keep always-loaded context lean (November 2026)
+
+New always-on rule `rules/common/memory-hygiene.md`. Every CLAUDE.md in the tree
+loads into every session as a memory file; when they accumulate dated work-log
+history they balloon the context window and force constant compaction (observed:
+a single project CLAUDE.md at ~510K tokens = 53% of a 1M window). The rule tells
+the agent to keep CLAUDE.md to current state + reference, relocate history to a
+non-auto-loaded sibling (WORKLOG.md), leave a grep-on-demand pointer so the full
+record stays one grep away (compaction can drop it without the agent losing the
+history that prevents mistakes), and to check memory-file sizes first whenever
+asked to reduce context bloat. Pairs with the v2.31.13 auto-capture cap. ~55
+lines, deliberately small so the rule itself adds negligible context.
+
 ## v2.31.14 — trim agent-intent-routing rule (~8K tokens off every session) (November 2026)
 
 `rules/common/agent-intent-routing.md` was 837 lines / 42,891 chars (~11K tokens) and auto-loads into every session as a memory file. Compressed to 147 lines / 11,479 chars (~3K tokens) — a 74% cut — by replacing the verbose "real human phrasing" example columns and long-form prose with dense trigger tables. Every routing target is preserved (all 44 agents + parallel commands + the newer 2.x signals), along with the routing protocol, confidence tiers, counter-patterns, and output format. Routing behavior is unchanged; only the token weight dropped.

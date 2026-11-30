@@ -2,6 +2,10 @@
 
 All notable changes to Kodelyth ECC are documented here.
 
+## v2.31.14 — trim agent-intent-routing rule (~8K tokens off every session) (November 2026)
+
+`rules/common/agent-intent-routing.md` was 837 lines / 42,891 chars (~11K tokens) and auto-loads into every session as a memory file. Compressed to 147 lines / 11,479 chars (~3K tokens) — a 74% cut — by replacing the verbose "real human phrasing" example columns and long-form prose with dense trigger tables. Every routing target is preserved (all 44 agents + parallel commands + the newer 2.x signals), along with the routing protocol, confidence tiers, counter-patterns, and output format. Routing behavior is unchanged; only the token weight dropped.
+
 ## v2.31.13 — cap the auto-capture queue so memory can't bloat session context (November 2026)
 
 The Stop hook appended memory candidates to `pending-review.jsonl` with no bound.

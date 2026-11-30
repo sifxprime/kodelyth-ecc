@@ -2,6 +2,26 @@
 
 All notable changes to Kodelyth ECC are documented here.
 
+## v2.31.13 — cap the auto-capture queue so memory can't bloat session context (November 2026)
+
+The Stop hook appended memory candidates to `pending-review.jsonl` with no bound.
+Over time it grew to tens of thousands of lines / tens of MB. Because the
+SessionStart learning pipeline reads that queue, the unbounded growth bloated the
+context injected into **every** session — earlier compaction and real token burn.
+
+`hooks/memory/capture-stop.js` now trims the queue to the most recent
+`PENDING_CAP` candidate lines (default **500**, override `KODELYTH_PENDING_CAP`,
+`<= 0` disables) after each append. The cap is best-effort and never fails the
+hook. **Real memories are untouched** — they live in `memories.jsonl`, a separate
+store with its own explicit promotion gate; only the un-promoted candidate queue
+is bounded. Auto-capture and promotion keep working exactly as before, just with a
+ceiling.
+
+The hook's bootstrap is now guarded by `require.main === module` so `capQueue` is
+unit-testable. `tests/memory/pending-cap.test.js` covers trim-to-N (keeps the
+newest), no-op under cap, disable at `<= 0`, and missing-file safety. Full suite
+green.
+
 ## v2.31.12 — installer hardening + catalog crash-safety sweep (npm rollup) (November 2026)
 
 The single npm release that carries the installer fix from v2.31.11 (which was

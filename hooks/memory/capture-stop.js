@@ -23,11 +23,39 @@ const fs   = require('fs');
 const os   = require('os');
 const path = require('path');
 
+// Cap the auto-capture queue. Every Stop appends candidates to
+// pending-review.jsonl, but nothing bounded it, so it grew to tens of thousands
+// of lines (tens of MB). The SessionStart learning pipeline reads this queue, so
+// an unbounded queue bloats the injected context on every session → earlier
+// compaction and token burn. Keep only the most recent PENDING_CAP candidate
+// lines; older un-promoted candidates are noise (real memories live separately in
+// memories.jsonl and are never touched by this cap). Override with
+// KODELYTH_PENDING_CAP; a value <= 0 disables the cap.
+const PENDING_CAP = (() => {
+  const raw = parseInt(process.env.KODELYTH_PENDING_CAP || '', 10);
+  return Number.isFinite(raw) ? raw : 500;
+})();
+
+function capQueue(file, cap) {
+  if (!cap || cap <= 0) return;
+  try {
+    const all = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    if (all.length <= cap) return;
+    fs.writeFileSync(file, all.slice(all.length - cap).join('\n') + '\n');
+  } catch { /* best-effort cap — never fail the hook over the queue file */ }
+}
+
 let payload = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', chunk => { payload += chunk; });
-process.stdin.on('end', main);
-setTimeout(() => { if (!process.stdin.readableEnded) main(); }, 100);
+// Only wire stdin + run when executed as the hook, so the module can be required
+// in tests without attaching listeners or firing main().
+if (require.main === module) {
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', chunk => { payload += chunk; });
+  process.stdin.on('end', main);
+  setTimeout(() => { if (!process.stdin.readableEnded) main(); }, 100);
+}
+
+module.exports = { capQueue, PENDING_CAP };
 
 function main() {
   try {
@@ -65,6 +93,7 @@ function main() {
         queued_at: new Date().toISOString(),
       }));
       fs.appendFileSync(queueFile, lines.join('\n') + '\n');
+      capQueue(queueFile, PENDING_CAP);
     }
 
     // ── Improvement A: build contextual advisory from session activity ────────
